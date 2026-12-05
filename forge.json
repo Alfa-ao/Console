@@ -10,11 +10,11 @@
         }
     ],
     "require": {
-        "api": "17.0.01.85",
         "useCommonScripts": true,
         "Alfa-ao/DnDManager": "v1.4.3.133",
         "Alfa-ao/var_dump": "v1.5.2.7",
-        "Alfa-ao/SyntaxHighlighter": "v1.0.0.2"
+        "Alfa-ao/SyntaxHighlighter": "v1.0.0.2",
+        "api": "18.0.00.20"
     },
     "files": {
         "Scripts/Config.lua": 50,
