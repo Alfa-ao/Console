@@ -17,12 +17,12 @@
 	<IgnoreDblClick>true</IgnoreDblClick>
 	<Variants>
 		<Item>
-			<LayerHighlight href="../Textures/Close/Highlight.(WidgetLayerSimpleTexture).xdb" />
+			<LayerHighlight href="../../Textures/Buttons/Close/Highlight.(WidgetLayerSimpleTexture).xdb" />
 			<StateNormal>
-				<LayerMain href="../Textures/Close/Normal.(WidgetLayerSimpleTexture).xdb" />
+				<LayerMain href="../../Textures/Buttons/Close/Normal.(WidgetLayerSimpleTexture).xdb" />
 			</StateNormal>
 			<StatePushed>
-				<LayerMain href="../Textures/Close/Pushed.(WidgetLayerSimpleTexture).xdb" />
+				<LayerMain href="../../Textures/Buttons/Close/Pushed.(WidgetLayerSimpleTexture).xdb" />
 			</StatePushed>
 			<Reaction>close_click</Reaction>
 			<ReactionOnUp>true</ReactionOnUp>

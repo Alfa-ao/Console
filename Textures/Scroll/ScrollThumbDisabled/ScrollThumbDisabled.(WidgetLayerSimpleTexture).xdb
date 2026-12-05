@@ -6,5 +6,5 @@
 	<Grayed>false</Grayed>
 	<BlendEffect>BLEND_EFFECT_ALPHABLND</BlendEffect>
 	<Scaling>true</Scaling>
-	<textureItem href="Texture/ScrollThumbDisabled.(UITextureElement).xdb" />
+	<textureItem href="Texture/Texture.(UITextureElement).xdb" />
 </WidgetLayerSimpleTexture>

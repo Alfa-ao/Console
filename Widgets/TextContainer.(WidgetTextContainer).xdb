@@ -2,7 +2,8 @@
 <WidgetTextContainer>
 	<Name>TextContainer</Name>
 	<Children>
-		<Item href="Close.(WidgetButton).xdb" />
+		<Item href="Buttons/Close.(WidgetButton).xdb" />
+		<Item href="Buttons/Reload.(WidgetButton).xdb" />
 		<Item href="DragResize/DragBottomRight.(WidgetButton).xdb" />
 	</Children>
 	<BackLayer href="../Textures/Background/Background.(WidgetLayerTiledTexture).xdb" />

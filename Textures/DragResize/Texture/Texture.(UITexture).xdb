@@ -11,7 +11,7 @@
 	<disableLODControl>false</disableLODControl>
 	<alphaTex>false</alphaTex>
 	<binaryFileSize>32</binaryFileSize>
-	<binaryFile href="Highlight.(UITexture).bin"/>
+	<binaryFile href="Texture.(UITexture).bin"/>
 	<sourceFileCRC>647056606</sourceFileCRC>
 	<wrap>false</wrap>
 	<LocalizationInfo/>

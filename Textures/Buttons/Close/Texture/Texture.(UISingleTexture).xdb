@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <UISingleTexture>
-	<singleTexture href="Highlight.(UITexture).xdb#xpointer(/UITexture)" />
+	<singleTexture href="Texture.(UITexture).xdb#xpointer(/UITexture)" />
 	<permanentCache>0</permanentCache>
-	<sourceFile href="Highlight.tga" />
+	<sourceFile href="Texture.tga" />
 	<sourceFileCRC>1384699885</sourceFileCRC>
 </UISingleTexture>

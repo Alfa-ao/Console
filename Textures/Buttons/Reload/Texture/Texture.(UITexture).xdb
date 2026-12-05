@@ -10,12 +10,12 @@
 	<realHeight>128</realHeight>
 	<disableLODControl>false</disableLODControl>
 	<alphaTex>true</alphaTex>
-	<binaryFileSize>1400</binaryFileSize>
-	<binaryFile href="Highlight.(UITexture).bin" />
+	<binaryFileSize>1680</binaryFileSize>
+	<binaryFile href="Texture.(UITexture).bin" />
 	<binaryFileSize2>0</binaryFileSize2>
 	<binaryFile2 href="" />
-	<sourceFile href="Highlight.tga" />
-	<sourceFileCRC>1384699885</sourceFileCRC>
+	<sourceFile href="Texture.tga" />
+	<sourceFileCRC>1204211326</sourceFileCRC>
 	<wrap>false</wrap>
 	<atlasPart>true</atlasPart>
 	<isRealTimeLoading>false</isRealTimeLoading>
