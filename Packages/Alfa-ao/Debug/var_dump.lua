@@ -38,8 +38,6 @@ function IsTWidget( widget )
 end
 --------------------------------------------------------------------------------
 
-
-
 Используя функцию IsTWidget с обходом глобальной таблицы с помощью var_dump( _G ), сыпятся ошибки:
 --------------------------------------------------------------------------------
 Lua::StateMain::LuaDemandExplicitGlobalDeclarationIndexFunc: Attempt to read from undeclared global variable: GetInstanceId
@@ -151,7 +149,6 @@ local function IsSafeTWidget( val )
     
     return false
 end
-
 --------------------------------------------------------------------------------
 -- Маппинг констант взамен значений.
 --------------------------------------------------------------------------------
@@ -259,11 +256,25 @@ local TEXTURE_TYPE_MAP = {
     [2] = "DXT5",
 }
 --------------------------------------------------------------------------------
---- Для создания функций валидации структуры таблицы.
---- @param schema table Хеш-таблица { [ имя поля ] = { допустимые типы } }.
+--- Создание функции валидации структуры таблицы.
+--- @param schema table Обязательные поля { [ имя поля ] = { допустимые типы } | функция }.
+--- @param optional table|nil Необязательные поля в том же формате.
 --- @return function
-local function createTableValidator( schema )
-    local expected_count = table.nkeys( schema )
+local function createTableValidator( schema, optional )
+    local required_count = table.nkeys( schema )
+    local max_count = required_count + ( optional and table.nkeys( optional ) or 0 )
+    
+    local function checkValue( validator, v )
+        if type( validator ) == "function" then
+            return validator( v )
+        end
+        for _, t in ipairs( validator ) do
+            if apitype( v ) == t then
+                return true
+            end
+        end
+        return false
+    end
 
     return function( tbl )
         if type( tbl ) ~= "table" then
@@ -271,61 +282,37 @@ local function createTableValidator( schema )
         end
 
         local count = 0
-        local found = {}
+        local required_found = 0
 
         for k, v in pairs( tbl ) do
             count = count + 1
             
-            -- Выход, если элементов больше
-            if count > expected_count then
+            if count > max_count then
                 return false
             end
 
             local validator = schema[k]
-            -- Если ключ не описан в схеме
-            if not validator then
-                return false
-            end
-
-            local is_valid = false
-            
-            if type( validator ) == "function" then -- кастомные функции-валидаторы
-                is_valid = validator( v )
-            elseif type( validator ) == "table" then -- проверка по списку допустимых типов
-                for _, t in ipairs( validator ) do
-                    if apitype( v ) == t then
-                        is_valid = true
-                        break
-                    end
+            if validator then
+                if not checkValue( validator, v ) then
+                    return false
+                end
+                required_found = required_found + 1
+            else
+                validator = optional and optional[k]
+                if not validator or not checkValue( validator, v ) then
+                    return false
                 end
             end
-
-            if not is_valid then
-                return false
-            end
-
-            found[k] = true
         end
-
-        -- Кол-во ключей не совпадает
-        if count ~= expected_count then
-            return false
-        end
-
-        -- Нужные ключи не присутствуют
-        for k in pairs( schema ) do
-            if not found[k] then
-                return false
-            end
-        end
-
-        return true
+        
+        return required_found == required_count
     end
 end
 --------------------------------------------------------------------------------
 --- Каждая таблица содержит:
 --- name - имя типа для заголовка
 --- schema - схема полей типизации для createTableValidator
+--- optional - дополнительные ключи (необязательно)
 --- fieldMappers - маппинг полей (необязательно)
 --- customFormatter - кастомная форматировка (необязательно)
 local TABLE_TYPES = {
@@ -352,6 +339,10 @@ local TABLE_TYPES = {
             posX = { "number" }, posY = { "number" },
             sizeX = { "number" }, sizeY = { "number" },
             sizingX = { "number" }, sizingY = { "number" },
+        },
+        optional = {
+            minSizeX = { "number" }, minSizeY = { "number" },
+            maxSizeX = { "number" }, maxSizeY = { "number" },
         },
         fieldMappers = {
             alignX = WIDGET_ALIGN_MAP,
@@ -437,7 +428,7 @@ local TABLE_TYPES = {
 }
 --------------------------------------------------------------------------------
 for _, desc in ipairs( TABLE_TYPES ) do
-    desc.validator = createTableValidator( desc.schema )
+    desc.validator = createTableValidator( desc.schema, desc.optional )
 end
 --------------------------------------------------------------------------------
 -- Чистка от всякого хлама
@@ -470,6 +461,13 @@ local RESOURCE_INFO_MAP = {
 }
 --------------------------------------------------------------------------------
 local typesResourceId = {
+    [ "AuctionId" ] = true, -- GetInfo
+    [ "BannerId" ] = true, -- GetInfo
+    [ "GuildFlagId" ] = true, -- GetInfo
+    [ "GuildRankId" ] = true, -- GetInfo
+    [ "NavigationLinkId" ] = true, -- GetInfo
+    [ "PortraitId" ] = true, -- GetInfo
+    [ "TitleId" ] = true, -- GetInfo
     [ "AbilityId" ] = true, -- avatar.GetAbilityInfo
     [ "ActionGroupId" ] = true, -- GetInfo
     [ "AliasVisObjectId" ] = true, -- Available only in internal (not UserAddon).

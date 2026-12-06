@@ -14,24 +14,17 @@ DnDManager.lua - Менеджер Drag&Drop и Resize для виджетов.
     self.UpdateSavedPlacement - Нужен после программного изменения размера виджета извне.
 ]]
 --------------------------------------------------------------------------------
-
-Class( "DnDManager", {
-    __CONFIG_VERSION = "1.0.0-original",
-    _widgets = {}, -- Хранилище зарегистрированных виджетов [ dndId ] = WidgetInfo
-    _activeDrag = nil, -- Текущее состояние активного перетаскивания
-    _eventHandlers = nil, -- Ссылки на коллбэки для отписки от событий
-    _screenParams = nil, -- Кэш параметров окна игры
-} )
-
+-- Если появился тип TWidget
+local ENABLE_TWIDGET = type( rawget( _G, "IsTWidget" ) ) == "function"
+--------------------------------------------------------------------------------
 local _assert = assert
 local assert = function( is, fmt, ... )
     _assert( is, string.format( fmt, ... ) )
 end
-
 --------------------------------------------------------------------------------
 --- Для Resize. Вызов callback
 --- @param cb function|table Callback функция или таблица {instance, method}
---- @param wtMovable userdata|table Виджет для передачи в callback
+--- @param wtMovable WidgetSafe Виджет для передачи в callback
 --------------------------------------------------------------------------------
 local function InvokeCallback( cb, wtMovable )
     if type( cb ) == "function" then
@@ -40,9 +33,8 @@ local function InvokeCallback( cb, wtMovable )
         cb[2]( cb[1], wtMovable )
     end
 end
-
 --------------------------------------------------------------------------------
---- @param wtWidget userdata|table Виджет
+--- @param wtWidget WidgetSafe Виджет
 --- @return string name имя ключа для конфига
 --------------------------------------------------------------------------------
 local function GetWidgetTreePath( wtWidget )
@@ -54,25 +46,20 @@ local function GetWidgetTreePath( wtWidget )
     
     return table.concat( components, '.' )
 end
-
 --------------------------------------------------------------------------------
---- @param widget userdata|table Виджет Widget или TWidget
---- @return boolean isWidget True, если объект является виджетом
+--- @param widget WidgetSafe Виджет
+--- @return boolean isWidget true, если объект является виджетом
 --------------------------------------------------------------------------------
 local function IsWidget( widget )
     if widget == nil then return false end
-
     if common.IsWidget( widget ) then return true end
-    
-    if type( widget ) ~= "table" or type( rawget( _G, "IsTWidget" ) ) ~= "function" then
+    if not ENABLE_TWIDGET or type( widget ) ~= "table" then
         return false
     end
     
     -- WidgetCoreUserMods.lua
     local meta = getmetatable( widget )
-    if not meta then
-        return false
-    end
+    if not meta then return false end
     
     local _id = rawget( meta, "id" )
     local _widget = rawget( meta, "widget" )
@@ -83,12 +70,17 @@ local function IsWidget( widget )
 
     return false
 end
-
+--------------------------------------------------------------------------------
+Class( "DnDManager", { __CONFIG_VERSION = "1.0.0-original" } )
 --------------------------------------------------------------------------------
 --- Инициализация менеджера.
 --- @param params table|nil
+--- @return DnDManager
 --------------------------------------------------------------------------------
 function DnDManager:Init( params )
+    if self._widgets then return self end
+    self._widgets = {}
+    
     params = type( params ) == "table" and params or {}
     
     self._screenParams = common.GetPosConverterParams()
@@ -102,7 +94,6 @@ function DnDManager:Init( params )
             type( params.configProvider.get ) == "function",
             "configProvider.get must be a function"
         )
-
         assert(
             type( params.configProvider.set ) == "function",
             "configProvider.set must be a function"
@@ -122,15 +113,50 @@ function DnDManager:Init( params )
     end
     
     self:_RegisterAllEvents()
+    
+    if ENABLE_TWIDGET then
+        self:_RegisterTWidgetMethods()
+    end
+    
+    return self
 end
-
+--------------------------------------------------------------------------------
+function DnDManager:_RegisterTWidgetMethods()
+    local twidgetManager = self
+    
+    RegisterWidgetcoreExternalLib( {
+        -- WidgetSafe:Register( options, resizeHandles )
+        Register = function( wtMovable, options, resizeHandles )
+            return twidgetManager:_RegisterInternal( wtMovable, options, resizeHandles )
+        end,
+        
+        -- WidgetSafe:Unregister()
+        Unregister = function( wt )
+            return twidgetManager:_UnregisterInternal( wt )
+        end,
+        
+        -- WidgetSafe:SetEnabled( boolean )
+        SetEnabled = function( wt, isEnabled )
+            return twidgetManager:_SetEnabledInternal( wt, isEnabled )
+        end,
+        
+        -- WidgetSafe:UpdateSavedPlacement( WidgetSafe|nil )
+        UpdateSavedPlacement = function( wt, wtWidget )
+            if wtWidget ~= nil then
+                return twidgetManager:UpdateSavedPlacement( wtWidget )
+            end
+            
+            return twidgetManager:_UpdateSavedPlacementInternal( wt )
+        end,
+    } )
+end
 --------------------------------------------------------------------------------
 --- @class DndResizeHandleLimits
 --- @field min number|nil Минимальный допустимый размер.
 --- @field max number|nil Максимальный допустимый размер.
 
 --- @class DndResizeHandleOptions
---- @field wtHandle userdata|table Маркер для растягивания.
+--- @field wtHandle WidgetSafe Маркер для растягивания.
 --- @field allowX boolean Разрешить изменение размера по X.
 --- @field allowY boolean Разрешить изменение размера по Y.
 --- @field limitsX DndResizeHandleLimits|nil Допустимые размеры по X.
@@ -138,22 +164,31 @@ end
 --- @field callback function|table|nil Функция или таблица {instance, method}.
 
 --- @class DndRegisterOptions
---- @field wtReacting userdata|table|nil Виджет, на котором реагирует DnD.
+--- @field wtReacting WidgetSafe|nil Виджет, на котором реагирует DnD.
 --- @field saveToConfig boolean|nil Использовать конфиг для сохранения позиции.
 --- @field lockedToParentArea boolean|nil Ограничивать ли перемещение областью родителя.
 --- @field kbFlag number|nil Флаг клавиш KBF_*.
 --- @field cursor string|nil Курсор во время перетаскивания.
 
 --- Регистрация виджета с его дополнительными настройками и маркеры изменения размера.
---- @param wtMovable userdata|table Перемещаемый виджет.
+--- @param wtMovable WidgetSafe Перемещаемый виджет.
 --- @param options DndRegisterOptions|nil Настройки регистрации.
 --- @param resizeHandles DndResizeHandleOptions[]|nil Таблица маркеров для растягивания.
 --- @return number dndId ID зарегистрированного виджета.
 --------------------------------------------------------------------------------
 function DnDManager:Register( wtMovable, options, resizeHandles )
-    options = type( options ) == "table" and options or {}
-    
     self:_ValidateWidget( wtMovable, "wtMovable" )
+    return self:_RegisterInternal( wtMovable, options, resizeHandles )
+end
+--------------------------------------------------------------------------------
+--- Регистрация без проверки wtMovable, для вызовов через TWidget.
+--- @param wtMovable WidgetSafe Виджет для перетаскивания.
+--- @param options DndRegisterOptions|nil Настройки регистрации.
+--- @param resizeHandles DndResizeHandleOptions[]|nil Таблица маркеров для растягивания.
+--- @return number dndId ID зарегистрированного виджета.
+--------------------------------------------------------------------------------
+function DnDManager:_RegisterInternal( wtMovable, options, resizeHandles )
+    options = type( options ) == "table" and options or {}
     
     if options.wtReacting ~= nil then
         self:_ValidateWidget( options.wtReacting, "wtReacting" )
@@ -210,10 +245,9 @@ function DnDManager:Register( wtMovable, options, resizeHandles )
     
     return dndId
 end
-
 --------------------------------------------------------------------------------
 --- Регистрация маркера для изменения размера основного виджета
---- @param wtHandle userdata|table Маркер для растягивания
+--- @param wtHandle WidgetSafe Маркер для растягивания
 --- @param allowX boolean Разрешить изменение размера по X
 --- @param allowY boolean Разрешить изменение размера по Y
 --- @param limitsX table|nil Допустимые размеры по X { min = number, max = number }
@@ -267,13 +301,17 @@ function DnDManager:_RegisterResizeHandle( wtHandle, allowX, allowY, limitsX, li
         },
     }
 end
-
 --------------------------------------------------------------------------------
---- @param wtWidget userdata|table Виджет
+--- @param wtWidget WidgetSafe Виджет
 --------------------------------------------------------------------------------
 function DnDManager:Unregister( wtWidget )
     self:_ValidateWidget( wtWidget, "wtWidget" )
-
+    self:_UnregisterInternal( wtWidget )
+end
+--------------------------------------------------------------------------------
+--- @param wtWidget WidgetSafe Виджет
+--------------------------------------------------------------------------------
+function DnDManager:_UnregisterInternal( wtWidget )
     local dndId = self:GetWidgetID( wtWidget )
     if not dndId then return end
 
@@ -294,14 +332,19 @@ function DnDManager:Unregister( wtWidget )
 
     self._widgets[ dndId ] = nil
 end
-
 --------------------------------------------------------------------------------
---- @param wtWidget userdata|table Сам виджет
+--- @param wtWidget WidgetSafe Виджет
 --- @param isEnabled boolean Включение/Выключение перетаскивание
 --------------------------------------------------------------------------------
 function DnDManager:SetEnabled( wtWidget, isEnabled )
     self:_ValidateWidget( wtWidget, "wtWidget" )
-
+    self:_SetEnabledInternal( wtWidget, isEnabled )
+end
+--------------------------------------------------------------------------------
+--- @param wtWidget WidgetSafe Виджет
+--- @param isEnabled boolean Включение/Выключение перетаскивание
+--------------------------------------------------------------------------------
+function DnDManager:_SetEnabledInternal( wtWidget, isEnabled )
     local dndId = self:GetWidgetID( wtWidget )
     assert( dndId ~= nil, "DnDManager:SetEnabled() failed: widget is not registered" )
     
@@ -316,18 +359,16 @@ function DnDManager:SetEnabled( wtWidget, isEnabled )
     info.enabled = isEnabled
     info.wtReacting:DNDEnable( isEnabled )
 end
-
 --------------------------------------------------------------------------------
---- @param wtWidget userdata|table Виджет
+--- @param wtWidget WidgetSafe Виджет
 --- @return number dndId Уникальный идентификатор
 --------------------------------------------------------------------------------
 function DnDManager:AllocateDnDID( wtWidget )
     return wtWidget:GetId() * DND_CONTAINER_STEP + DND_GENERIC_WIDGET_USER
 end
-
 --------------------------------------------------------------------------------
 --- Ищет dndId по любому из связанных виджетов
---- @param wtWidget userdata|table Виджет
+--- @param wtWidget WidgetSafe Виджет
 --- @return number|nil dndId Идентификатор
 --------------------------------------------------------------------------------
 function DnDManager:GetWidgetID( wtWidget )
@@ -339,14 +380,12 @@ function DnDManager:GetWidgetID( wtWidget )
     
     return nil
 end
-
 --------------------------------------------------------------------------------
 --- @return boolean active Возвращает true, если есть активное перетаскивание
 --------------------------------------------------------------------------------
 function DnDManager:IsDragActive()
     return self._activeDrag ~= nil
 end
-
 --------------------------------------------------------------------------------
 function DnDManager:UnregisterAllEvents()
     if not self._eventHandlers then return end
@@ -354,7 +393,6 @@ function DnDManager:UnregisterAllEvents()
     advEvent.UnRegisterEventHandlers( self, self._eventHandlers )
     self._eventHandlers = nil
 end
-
 --------------------------------------------------------------------------------
 function DnDManager:_RegisterAllEvents()
     self._eventHandlers = {
@@ -367,15 +405,13 @@ function DnDManager:_RegisterAllEvents()
 
     advEvent.RegisterEventHandlers( self, self._eventHandlers )
 end
-
 --------------------------------------------------------------------------------
---- @param widget userdata|table Виджет
+--- @param widget WidgetSafe Виджет
 --- @param argName string Имя аргумента для сообщения об ошибке.
 --------------------------------------------------------------------------------
 function DnDManager:_ValidateWidget( widget, argName )
     assert( IsWidget( widget ), "FATAL: Widget expected for %s, got %s", argName, apitype( widget ) )
 end
-
 --------------------------------------------------------------------------------
 --- Проверяет, подходит ли флаг клавиш из события под требуемый модификатор KBF_*.
 --- @param requiredKbFlag number|false|nil Требуемый флаг
@@ -397,7 +433,6 @@ function DnDManager:_CheckKbFlag( requiredKbFlag, eventKbFlags )
     
     return bit.band( eventKbFlags, requiredKbFlag ) ~= 0
 end
-
 --------------------------------------------------------------------------------
 --- @class DnDPickAttemptParams
 --- @field srcWidget Widget - окно, которое пытаются начать перетаскивать.
@@ -433,7 +468,6 @@ function DnDManager:OnPickAttempt( params )
     
     info.wtReacting:DNDConfirmPickAttempt()
 end
-
 --------------------------------------------------------------------------------
 --- @class DnDDragToParams
 --- @field srcWidget Widget - перетаскиваемый виджет.
@@ -467,7 +501,6 @@ function DnDManager:OnDragTo( params )
         common.SetCursor( state.info.cursor )
     end
 end
-
 --------------------------------------------------------------------------------
 --- @param state table Состояние активного перетаскивания.
 --- @param dx number Смещение курсора по оси X.
@@ -495,7 +528,6 @@ function DnDManager:_ProcessDrag( state, dx, dy )
     
     state.info.wtMovable:SetPlacementPlain( place )
 end
-
 --------------------------------------------------------------------------------
 --- @param state table Состояние активного растягивания.
 --- @param dx number Смещение курсора по X.
@@ -525,7 +557,6 @@ function DnDManager:_ProcessResize( state, dx, dy )
     
     info.wtMovable:SetPlacementPlain( plc )
 end
-
 --------------------------------------------------------------------------------
 --- Обработка растягивания для конкретной оси.
 --- @param plc table WidgetPlacementLua основного виджета
@@ -554,7 +585,7 @@ function DnDManager:_ResizeAxis( plc, handlePlc, K, delta, limits )
         plc[ highPosK ] = plc[ highPosK ] - actualDelta
     end
 end
-
+--------------------------------------------------------------------------------
 local AXIS_DESCRIPTORS = {
     {
         align = "alignX", pos = "posX", highPos = "highPosX", size = "sizeX", scaleKey = "scaleX",
@@ -599,7 +630,6 @@ function DnDManager:_RestrictPlacement( place, parentSize )
     
     return place
 end
-
 --------------------------------------------------------------------------------
 --- @class DnDDropAttemptParams
 --- @field srcWidget Widget - перетаскиваемый виджет.
@@ -617,13 +647,11 @@ function DnDManager:OnDropAttempt( params )
 
     self:_StopDragging( true )
 end
-
 --------------------------------------------------------------------------------
 function DnDManager:OnDragCancelled()
     if not self:IsDragActive() then return end
     self:_StopDragging( false )
 end
-
 --------------------------------------------------------------------------------
 --- Завершение перетаскивания.
 --- @param success boolean Успешно ли завершено перетаскивание.
@@ -655,10 +683,9 @@ function DnDManager:_StopDragging( success )
     self._activeDrag = nil
     common.SetCursor( "default" )
 end
-
 --------------------------------------------------------------------------------
 --- Возвращает виртуальный размер родителя виджета.
---- @param wtWidget userdata|table Виджет.
+--- @param wtWidget WidgetSafe Виджет.
 --- @return table { sizeX = number, sizeY = number }
 --------------------------------------------------------------------------------
 function DnDManager:_GetParentRealSize( wtWidget )
@@ -679,7 +706,6 @@ function DnDManager:_GetParentRealSize( wtWidget )
         sizeY = ( rect.y2 - rect.y1 ) * scaleY,
     }
 end
-
 --------------------------------------------------------------------------------
 function DnDManager:OnPosConverterChanged()
     if self:IsDragActive() then
@@ -704,13 +730,17 @@ function DnDManager:OnPosConverterChanged()
         end
     end
 end
-
 --------------------------------------------------------------------------------
 --- Нужен после программного изменения размера виджета извне.
---- @param wtWidget userdata|table Виджет
---------------------------------------------------------------------------------
+--- @param wtWidget WidgetSafe Виджет
 function DnDManager:UpdateSavedPlacement( wtWidget )
     self:_ValidateWidget( wtWidget, "wtWidget" )
+    return self:_UpdateSavedPlacementInternal( wtWidget )
+end
+--------------------------------------------------------------------------------
+--- Обновление без проверки wtWidget, для вызовов через TWidget.
+--- @param wtWidget WidgetSafe Виджет
+function DnDManager:_UpdateSavedPlacementInternal( wtWidget )
     local dndId = self:GetWidgetID( wtWidget )
     if not dndId then return end
     
@@ -729,7 +759,6 @@ function DnDManager:UpdateSavedPlacement( wtWidget )
         self:_SaveConfig( info.configName, place )
     end
 end
-
 --------------------------------------------------------------------------------
 --- Сохранение WidgetPlacementLua в конфиг.
 --- @param name string Имя ключа.
@@ -756,7 +785,6 @@ function DnDManager:_SaveConfig( name, plc )
     config.DnD_CONFIG_VERSION = self.__CONFIG_VERSION
     self._options.configProvider.set( config )
 end
-
 --------------------------------------------------------------------------------
 --- Загрузка WidgetPlacementLua из конфига.
 --- @param info table Информация о зарегистрированном виджете.

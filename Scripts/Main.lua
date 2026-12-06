@@ -14,7 +14,7 @@ end
 local isActive = LoadConfig().active
 --------------------------------------------------------------------------------
 DnDManager:Init()
-DnDManager:Register( wtTextContainer, { saveToConfig = true }, {
+wtTextContainer:Register( { saveToConfig = true }, {
     {
         wtHandle = wtTextContainer.wtDragBottomRight,
         allowX = true,

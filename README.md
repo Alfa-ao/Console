@@ -13,6 +13,7 @@
 
 ## Описание
 
+- Дополнительный функционал: Reload загруженные user/аддоны.
 - Содержит следующие библиотеки:
     - [SyntaxHighlighter](https://github.com/Alfa-ao/SyntaxHighlighter) - Токенизатор. Подсветка текста.
     - [var_dump](https://github.com/Alfa-ao/var_dump) - Дебаг любой информации.
@@ -37,5 +38,5 @@ common.SendEvent( "CONSOLE_USERADDON_SEND_DATA", {
 В ином случае (с сервисом):
 
 ```lua
-log( mainForm ) -- где угодно
+log( mainForm ) -- где угодно (если существует WidgetForm)
 ```

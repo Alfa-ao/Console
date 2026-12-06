@@ -34,8 +34,8 @@
                 "src/DnDManager.lua": 20
             },
             "tag": "Alfa-ao/DnDManager",
-            "version": "v1.4.3.133",
-            "sha": "5a3ab6ec0e86aa338c84f61da3c16f3e70604017"
+            "version": "v1.5.0",
+            "sha": "38ec6e5f79beb7678cc60f840306a7127f077b0c"
         },
         {
             "name": "Debug",
@@ -49,8 +49,8 @@
                 "var_dump.lua": 21
             },
             "tag": "Alfa-ao/var_dump",
-            "version": "v1.5.2.7",
-            "sha": "7537f9e7f6fad12c00190808b81a984186e87199"
+            "version": "v1.5.3",
+            "sha": "961d7ae2aec0c4c248d48caee7e8b37032cb0970"
         }
     ]
 }

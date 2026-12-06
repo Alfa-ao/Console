@@ -2,7 +2,7 @@
     "name": "Console",
     "description": "",
     "type": "Addon",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "license": "MIT",
     "authors": [
         {
@@ -11,10 +11,10 @@
     ],
     "require": {
         "useCommonScripts": true,
-        "Alfa-ao/DnDManager": "v1.4.3.133",
-        "Alfa-ao/var_dump": "v1.5.2.7",
         "Alfa-ao/SyntaxHighlighter": "v1.0.0.2",
-        "api": "18.0.00.20"
+        "api": "18.0.00.20",
+        "Alfa-ao/DnDManager": "v1.5.0",
+        "Alfa-ao/var_dump": "v1.5.3"
     },
     "files": {
         "Scripts/Config.lua": 50,
